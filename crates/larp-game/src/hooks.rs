@@ -336,6 +336,14 @@ pub struct Capacities {
     /// bytes (three in the placer, one in the page allocation). No other
     /// code names the table.
     pub alias_page_table_uses: [(usize, [u8; 3]); 4],
+    /// The `jbe` (`76 01`) over the `int3` that ends the title when the
+    /// block it reserves for its output-sized targets (0x5200000 bytes on
+    /// a Series X, 0x4000000 on a Series S, fixed for the console's 4K
+    /// output) has 2 MiB or more left once they are made. At an output
+    /// smaller than 3840x2160 (`LARP_RESOLUTION`) the targets are smaller
+    /// and that break fires during start (at 2560x1440: 0x2200000 left).
+    /// Made a `jmp`: the rest of the block stays unused.
+    pub output_targets_floor: usize,
 }
 
 /// The title's pick of its upscaler (`LARP_UPSCALER`, `larp_gpu::dlss`).
@@ -1547,6 +1555,8 @@ const HOOKS: &[Hooks] = &[Hooks {
             (0x247_40EC, [0x4C, 0x8D, 0x1D]),
             (0x5EB_278D, [0x4C, 0x8D, 0x05]),
         ],
+        // `cmp rax, 1FFFFFh` at 0x247_AF25, then `jbe` over the `int3`.
+        output_targets_floor: 0x247_AF2B,
     }),
     upscaler_mode: Some(UpscalerMode {
         pick: Function {

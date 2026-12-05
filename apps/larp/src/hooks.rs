@@ -146,6 +146,12 @@ pub fn capacities(blake3_hex: &str, base: usize) {
         "hook: write-combined heap of {WC_HEAP:#x} bytes in {heap} of {} rows of the title's sizes",
         c.wc_heap.len()
     );
+    // The output targets' block may be left part empty (an output under
+    // 3840x2160): `jbe` over the `int3` becomes `jmp`.
+    match unsafe { larp_loader::patch(base + c.output_targets_floor, &[0x76, 0x01], &[0xEB, 0x01]) } {
+        Ok(()) => tracing::debug!("hook: output targets' block may be left part empty (title+{:#x})", c.output_targets_floor),
+        Err(e) => tracing::warn!("hook: output targets' block check at title+{:#x} not patched: {e}", c.output_targets_floor),
+    }
 
     let table = match larp_loader::near_data(base + c.alias_page_table, ALIAS_PAGES as usize * 8) {
         Ok(table) => table,
