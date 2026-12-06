@@ -19,12 +19,25 @@ pub fn view_padding_cleanup() -> bool {
     *ON.get_or_init(|| on("LARP_VIEW_PADDING_CLEANUP"))
 }
 
+/// `LARP_SWEEP_NO_SETTLE`: with the present sent ahead, the sweep of idle
+/// views and host copies runs with flights in the air (staged views asked
+/// for 12 idle frames more) instead of settling every flight for it every
+/// few seconds (`crate::host`, `SWEEP_SETTLE_MS`).
+pub fn sweep_no_settle() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| on("LARP_SWEEP_NO_SETTLE"))
+}
+
 /// One log line per switch, saying whether it is on. Called at the start
 /// of a run.
 pub fn log_switches() {
     tracing::info!(
         "community fix: LARP_VIEW_PADDING_CLEANUP (zero the unused words of placed views) is {}",
         if view_padding_cleanup() { "ON" } else { "off" }
+    );
+    tracing::info!(
+        "community fix: LARP_SWEEP_NO_SETTLE (sweep idle views without stopping the queues) is {}",
+        if sweep_no_settle() { "ON" } else { "off" }
     );
 }
 
@@ -78,6 +91,9 @@ mod tests {
         // The test runner sets none of them.
         if std::env::var_os("LARP_VIEW_PADDING_CLEANUP").is_none() {
             assert!(!super::view_padding_cleanup());
+        }
+        if std::env::var_os("LARP_SWEEP_NO_SETTLE").is_none() {
+            assert!(!super::sweep_no_settle());
         }
     }
 }

@@ -38,8 +38,8 @@
 //! dropped (`crate::draw`'s `State`: the title's list, with every host list
 //! it was cut into). A staged view ends in one of these ways, which are all
 //! there are: a kept view of a table's entry let go or replaced in its
-//! entry ([`sweep`], a making); a view kept by address taken out of its map
-//! (a change met it, [`sweep`]); a view made at a bind that a change met
+//! entry ([`sweep_with`], a making); a view kept by address taken out of its map
+//! (a change met it, [`sweep_with`]); a view made at a bind that a change met
 //! while it was made (it was never put where another finds it); a set of
 //! views of per-frame memory let go by its thread ([`FrameSet`]). Each first
 //! makes the view answer no more (the entry's word cleared or replaced and
@@ -94,7 +94,7 @@
 //! tells; a record that carries no entry, or one that ended) are kept in
 //! maps by the record's words ([`SHARED`]), and a change finds those it
 //! meets by their range ([`RANGED_PLACED`]) and says so on the view. All
-//! let a view go that no list used for [`IDLE_FRAMES`] frames ([`sweep`]).
+//! let a view go that no list used for [`IDLE_FRAMES`] frames ([`sweep_with`]).
 //!
 //! **Views of per-frame memory** are not kept so. A placed buffer view
 //! whose memory lies in the title's graphics heap (the transient pool and
@@ -664,7 +664,7 @@ pub(crate) fn changed(start: u64, end: u64) {
 /// is the one it gives, and a view kept by address `take` found answers
 /// still (`crate::draw`'s `Built`: a table's list walked again when it
 /// moved). A set that ends clears its slots' owners uncounted, and a view
-/// kept by address let go as idle ([`sweep`]) ends uncounted: a slot a live
+/// kept by address let go as idle ([`sweep_with`]) ends uncounted: a slot a live
 /// list named shows the same view until the list ends ([`Live`]), and
 /// nothing met it, so the list's word for it stands.
 static MOVED: AtomicU64 = AtomicU64::new(0);
@@ -1008,7 +1008,7 @@ fn named(key: u64, place: u64) -> Option<(u32, u32)> {
 /// out again at another generation, so a record that still carries one
 /// finds it ended and names its view by its words ([`take_placed`]). Takes
 /// no lock a making holds: the view an entry holds goes at the next
-/// [`sweep`], or when the entry's next view is made.
+/// [`sweep_with`], or when the entry's next view is made.
 pub(crate) fn left(start: u64, end: u64) {
     let mut named = NAMED.lock().unwrap_or_else(|e| e.into_inner());
     let Some(named) = named.as_mut() else { return };
@@ -2110,8 +2110,11 @@ fn range(view: &View) -> Option<(u64, u64)> {
 /// Every [`SWEEP_FRAMES`] frames: lets go of the kept views no list used
 /// for [`IDLE_FRAMES`] frames and of those that answer no more, and ends
 /// the sets of threads that make views no more. Called before a submission
-/// starts, by the thread that submits.
-pub(crate) fn sweep() {
+/// starts, by the thread that submits. `extra`: idle frames more asked of a
+/// kept view before it is let go, the margin of a sweep made with flights
+/// in the air (`LARP_SWEEP_NO_SETTLE`, `crate::community`; 0 otherwise).
+/// Ended views still wait for the lists made live before them ([`retire`]).
+pub(crate) fn sweep_with(extra: u64) {
     static SWEPT: AtomicU64 = AtomicU64::new(0);
     let frame = crate::frame::current();
     let last = SWEPT.load(Relaxed);
@@ -2128,7 +2131,7 @@ pub(crate) fn sweep() {
                     continue;
                 }
                 let key = e.key.load(Acquire);
-                if key != 0 && (used + IDLE_FRAMES >= now || e.key.compare_exchange(key, 0, AcqRel, Relaxed).is_err()) {
+                if key != 0 && (used + IDLE_FRAMES + extra >= now || e.key.compare_exchange(key, 0, AcqRel, Relaxed).is_err()) {
                     continue;
                 }
                 if key != 0 {

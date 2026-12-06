@@ -444,9 +444,17 @@ pub(crate) fn references(object: &impl Interface) -> u32 {
 /// Once a second, before a submission starts: lets go of what nothing
 /// names any more (copies of windows of title memory).
 fn sweep() {
+    sweep_with(0);
+}
+
+/// [`sweep`] with `extra` idle frames more asked of staged views: for a
+/// sweep made with flights in the air (`LARP_SWEEP_NO_SETTLE`). The host
+/// copies it lets go are held by no list and no slot (their references),
+/// and what it retires waits for the submissions started before it.
+fn sweep_with(extra: u64) {
     tick();
     // Staged views, every few frames (`crate::descriptor::stage`).
-    crate::descriptor::stage::sweep();
+    crate::descriptor::stage::sweep_with(extra);
     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let now = now_ms();
     let last = LAST.load(Ordering::Relaxed);
@@ -8508,6 +8516,13 @@ impl Host {
         static SWEPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         if !behind {
             sweep();
+            SWEPT.store(now_ms(), Ordering::Relaxed);
+        } else if crate::community::sweep_no_settle() {
+            // `LARP_SWEEP_NO_SETTLE` (off by default): no settle of every
+            // flight for the sweep, which the title waited out at its fence
+            // every few seconds. The sweep runs with the flights in the air,
+            // and asks staged views for 12 idle frames more.
+            sweep_with(12);
             SWEPT.store(now_ms(), Ordering::Relaxed);
         } else if now_ms() > SWEPT.load(Ordering::Relaxed) + SWEEP_SETTLE_MS {
             // With the present sent ahead nothing else brings a moment
