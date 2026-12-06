@@ -28,6 +28,47 @@ cargo build --release -p larp
 target\release\larp.exe run <game dir>\<the title's exe> --execute
 ```
 
+## NVIDIA setup (required)
+
+### Resizable BAR
+
+Resizable BAR is required. Turn on Above 4G Decoding and Resizable BAR in the
+PC's firmware, and check that NVIDIA Control Panel > System Information shows
+"Resizable BAR: Yes". With it on, larp puts some of its buffers in card memory
+the CPU writes directly (GPU upload heaps, `crates/larp-gpu/src/host.rs`).
+Every run and every figure of this build was made with it on; it has not been
+run without it.
+
+### Driver profile (NVIDIA Profile Inspector)
+
+This build does not write driver settings itself (later larp sources do), so
+they are set once by hand with
+[NVIDIA Profile Inspector](https://github.com/Orbmu2k/nvidiaProfileInspector)
+(tried with 3.0.2.1; no administrator rights were needed). Make a profile, or
+use the one that already lists the exe, add `larp.exe` to it, and set:
+
+| Setting (id) | Profile Inspector's name | Value |
+|---|---|---|
+| `0x001ABC0F` | listed by its id (the driver's shader heap) | `0xC0000000` |
+| `0x000F00BA` | rBAR - Enable | `0x00000001` |
+| `0x000F00BB` | rBAR - Options | `0x00000001` |
+| `0x000F00FF` | rBAR - Size Limit | `0x0000000040000000` (1 GB, qword) |
+
+- `0x001ABC0F` gives the driver a larger heap for shaders; larp's own source
+  says the title is reported to crash on NVIDIA's driver without it.
+  `0xC0000000` is the value this build was run with. Guides for larp use
+  `0x80000000`, and later larp sources add bit `0x40000000` themselves.
+- The three rBAR settings switch on the driver's own use of Resizable BAR for
+  the program. They do nothing unless Resizable BAR is on for the whole PC
+  (above).
+- The driver matches a profile to a program by the exe's file name: a renamed
+  exe loses the profile, and an exe can be in one profile only. If `larp.exe`
+  is already in another profile, add the settings there.
+- The settings apply at the program's next start. To check them, run
+  `nvidiaProfileInspector.exe -exportCustomized` (it writes
+  `CustomProfiles_<time>.nip` beside the tool) and look for the four values.
+  To undo, delete the profile or the settings in Profile Inspector.
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
