@@ -136,12 +136,15 @@ impl Pending {
         // and released again, 102,687 in 43 to 47 s of the menu's hold
         // (two runs: 17 GB of blobs read). A draw asking for it
         // since makes it now; one asking later finds it released.
-        let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX;
+        // `LARP_KEEP_ALL` (`crate::community`, off by default): every one
+        // is made and kept as if a draw had asked for it.
+        let keep_all = crate::community::keep_all();
+        let warming = !self.computes() && self.asked.load(Ordering::Relaxed) == u64::MAX && !keep_all;
         let (mut made, passed) = super::blobs::unless_on_disk(warming, host);
         if passed {
             let released = {
                 let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
-                let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
+                let asked = self.asked.load(Ordering::Relaxed) != u64::MAX || keep_all;
                 if !asked {
                     self.warmed.store(true, Ordering::Relaxed);
                     self.queue_state.store(NOT_QUEUED, Ordering::Relaxed);
@@ -159,7 +162,7 @@ impl Pending {
         let compute = made.is_some() && self.computes();
         let keep = made.is_none() || compute || {
             let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
-            let asked = self.asked.load(Ordering::Relaxed) != u64::MAX;
+            let asked = self.asked.load(Ordering::Relaxed) != u64::MAX || keep_all;
             if !asked {
                 self.warmed.store(true, Ordering::Relaxed);
                 self.queue_state.store(NOT_QUEUED, Ordering::Relaxed);

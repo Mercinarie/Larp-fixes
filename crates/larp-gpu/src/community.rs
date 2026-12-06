@@ -28,6 +28,15 @@ pub fn sweep_no_settle() -> bool {
     *ON.get_or_init(|| on("LARP_SWEEP_NO_SETTLE"))
 }
 
+/// `LARP_KEEP_ALL`: every graphics pipeline the layer makes is kept, as if
+/// a draw had asked for it (`crate::pipeline::make`): none is made only for
+/// its blob and released, so none is made again on the title's thread when
+/// a draw first asks for it. Costs the memory of every pipeline made.
+pub fn keep_all() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| on("LARP_KEEP_ALL"))
+}
+
 /// One log line per switch, saying whether it is on. Called at the start
 /// of a run.
 pub fn log_switches() {
@@ -38,6 +47,10 @@ pub fn log_switches() {
     tracing::info!(
         "community fix: LARP_SWEEP_NO_SETTLE (sweep idle views without stopping the queues) is {}",
         if sweep_no_settle() { "ON" } else { "off" }
+    );
+    tracing::info!(
+        "community fix: LARP_KEEP_ALL (keep every compiled graphics pipeline) is {}",
+        if keep_all() { "ON" } else { "off" }
     );
 }
 
@@ -94,6 +107,9 @@ mod tests {
         }
         if std::env::var_os("LARP_SWEEP_NO_SETTLE").is_none() {
             assert!(!super::sweep_no_settle());
+        }
+        if std::env::var_os("LARP_KEEP_ALL").is_none() {
+            assert!(!super::keep_all());
         }
     }
 }
