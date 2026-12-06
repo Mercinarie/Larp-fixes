@@ -20,7 +20,7 @@ saying whether it is on (`community fix: ... is ON|off`).
 - Authors, as that repository credits them: its maintainer (**geanpn**), who made the memory-leak fix, the
   hitch fix and the keep-pipelines option. It credits **Darner**'s build with the lead on views that are never
   freed, and **Proudnoob4** with the measurements in larp issue #330.
-- larp itself is by **gamingwithhomie** (`https://github.com/gamingwithhomie/larp`).
+- larp itself is by **CNF**; this repository starts from CNF's larp 0.1.0 source.
 - License: the fork's code is GPL-3.0-or-later, as this repository's is. The ported code was adapted rather
   than copied whole: the switches are off by default here (the fork had the first two on), the fork's F6 toggle
   and its views log line were left out, and so was everything else in the fork (the AMD merge, ultrawide, the

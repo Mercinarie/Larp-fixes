@@ -8,11 +8,33 @@ files the user supplies.
 copy of the game. It is not affiliated with or endorsed by the game's
 developer or publisher.
 
+## What this repository adds
+
+The original larp 0.1.0 source by CNF, with three fixes from the community.
+Each is **off** unless its environment variable is set to `1`; with all three
+unset the original code paths run.
+
+| Fix | Switch | What it does |
+|---|---|---|
+| View memory leak | `LARP_VIEW_PADDING_CLEANUP` | A view of placed memory that is created again is reused, not kept as a new one for the whole run. |
+| Clean-up sweep hitch | `LARP_SWEEP_NO_SETTLE` | The sweep of idle views and host copies, every 5 seconds, runs without stopping the card's queues. |
+| Keep every pipeline | `LARP_KEEP_ALL` | Every graphics pipeline that gets made is kept, so no draw has to make one again in play. Costs memory and a longer start. |
+
+One more change: output sizes below 3840x2160 can start.
+
+Where the fixes come from and who wrote them:
+[NOTES-community-fixes.md](NOTES-community-fixes.md).
+
 ## Credits
 
+- **larp** is by **CNF**. This repository is CNF's larp 0.1.0 source with the
+  changes above.
+- The three fixes are by **geanpn**
+  ([cnf-larp-amd](https://git.gtahub.st/geanpn/cnf-larp-amd)), ported here
+  behind switches.
 - **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and its
-  contributors is the base of everything here. Licensed GPL-3.0-or-later; so
-  is this fork.
+  contributors is the base larp is built on. Licensed GPL-3.0-or-later; so
+  is this repository.
 - **[XCL](https://github.com/ivall/xcl)** by ivall and its contributors
   (GPL-2.0-only) was used as a reference for how the same title behaves under
   another layer. Fixes inspired by it were written anew in VIctory's code.
