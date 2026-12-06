@@ -1424,6 +1424,7 @@ pub(crate) extern "system" fn create_placed_srv(
             crate::mips::view_of(&resource, &desc, handle, true);
             return;
         }
+        let (resource, desc) = without_padding(false, resource, desc);
         let view = View::Placed(false, resource, desc);
         // A texture of `crate::texevents`: its levels go up now, and the
         // slot is made after their copy, at the next submission.
@@ -1506,8 +1507,72 @@ pub(crate) extern "system" fn create_placed_uav(
 ) {
     let _zone = larp_tracy::zone_fine!("views: the title creates a view");
     if let (Some(resource), Some(desc)) = (words(resource), words(desc)) {
+        let (resource, desc) = without_padding(true, resource, desc);
         placed_record(handle, View::Placed(true, resource, desc));
     }
+}
+
+/// `LARP_VIEW_PADDING_CLEANUP` (`crate::community`, off by default): a view
+/// of placed memory with the words it does not use zeroed. The title leaves
+/// stack bytes in them, so with them kept every create is a new shape
+/// ([`Views::shape`]) until the shapes run out, and then a new table entry
+/// kept for the run: memory that grows for as long as the title runs.
+/// Zeroed: the resource description's two padding words (after its
+/// dimension, at its end: as `crate::resource::placed_desc_key` drops
+/// them), a shader view's padding word after its component mapping, the
+/// words of the view's union past those its dimension uses, and the words
+/// past the address (12 to 15). The host reads words 0 to 9 and the address
+/// (10, 11). An unknown dimension keeps its whole union. Switch off: the
+/// words are passed on as the title wrote them, as before.
+///
+/// From the community fork named in `NOTES-community-fixes.md`.
+pub(crate) fn without_padding(unordered: bool, resource: [u32; 14], desc: [u32; 16]) -> ([u32; 14], [u32; 16]) {
+    if !crate::community::view_padding_cleanup() {
+        return (resource, desc);
+    }
+    padding_zeroed(unordered, resource, desc)
+}
+
+/// [`without_padding`]'s words, whatever the switch says.
+pub(crate) fn padding_zeroed(unordered: bool, mut resource: [u32; 14], mut desc: [u32; 16]) -> ([u32; 14], [u32; 16]) {
+    // D3D12_RESOURCE_DESC: Dimension, padding, Alignment, ..., Flags, padding.
+    resource[1] = 0;
+    resource[13] = 0;
+    // Where the union starts, and how many of its words the dimension uses.
+    let (union, used) = if unordered {
+        // D3D12_UNORDERED_ACCESS_VIEW_DESC: Format, ViewDimension, the
+        // union from word 2 (8-aligned) to word 9.
+        let used = match desc[1] {
+            1 => 7,     // buffer: FirstElement (2), NumElements, StructureByteStride, CounterOffsetInBytes (2), Flags
+            2 => 1,     // 1D: MipSlice
+            3 | 8 => 3, // 1D array: MipSlice, FirstArraySlice, ArraySize; 3D: MipSlice, FirstWSlice, WSize
+            4 => 2,     // 2D: MipSlice, PlaneSlice
+            5 => 4,     // 2D array: MipSlice, FirstArraySlice, ArraySize, PlaneSlice
+            6 => 1,     // 2D multisampled: its unused field
+            7 => 2,     // 2D multisampled array: FirstArraySlice, ArraySize
+            _ => 8,     // unknown: all kept
+        };
+        (2, used)
+    } else {
+        // D3D12_SHADER_RESOURCE_VIEW_DESC: Format, ViewDimension, the
+        // component mapping, padding, the union from word 4 to word 9.
+        desc[3] = 0;
+        let used = match desc[1] {
+            1 => 5,         // buffer: FirstElement (2), NumElements, StructureByteStride, Flags
+            2 | 8 | 9 => 3, // 1D, 3D, cube: MostDetailedMip, MipLevels, ResourceMinLODClamp
+            3 | 10 => 5,    // 1D array: + FirstArraySlice, ArraySize; cube array: + First2DArrayFace, NumCubes
+            4 => 4,         // 2D: MostDetailedMip, MipLevels, PlaneSlice, ResourceMinLODClamp
+            5 => 6,         // 2D array: + FirstArraySlice, ArraySize
+            6 => 1,         // 2D multisampled: its unused field
+            7 => 2,         // 2D multisampled array: FirstArraySlice, ArraySize
+            11 => 2,        // ray tracing structure: its address (2)
+            _ => 6,         // unknown: all kept
+        };
+        (4, used)
+    };
+    desc[union + used..10].fill(0);
+    desc[12..].fill(0);
+    (resource, desc)
 }
 
 /// [`record`] of a view of placed memory: a view of per-frame memory has
