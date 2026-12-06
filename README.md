@@ -69,6 +69,43 @@ use the one that already lists the exe, add `larp.exe` to it, and set:
   `CustomProfiles_<time>.nip` beside the tool) and look for the four values.
   To undo, delete the profile or the settings in Profile Inspector.
 
+## Controls
+
+Two keys belong to larp and are not passed to the title.
+
+### F9: performance panel
+
+Shows or hides a panel in the top left corner: the title's frame rate and
+frame time over the last second with a graph of the last frames, the same
+pair for the slowest hundredth and thousandth of the last minute's frames
+and for its longest frame, how busy the card is, the process's and the
+card's memory, and the pipelines made and being made.
+
+`LARP_PERF_OVERLAY=1` shows it from the start. While it shows it is made anew
+four times a second, so hide it for a run whose frame times you measure.
+
+### F10: graphics options
+
+Opens or hides the settings menu over the game: the title's graphics
+settings, which the console build has no menu for, and larp's own options,
+on two pages, Picture and Untested (settings the title reads whose effect on
+this host is not known). While the menu is open the title gets no pad or
+keyboard input.
+
+| Action | Keyboard | Pad |
+|---|---|---|
+| Move | Up / Down | D-pad or left stick |
+| Other page | Left / Right, Tab, Page Up / Page Down | Left / Right, shoulder buttons |
+| Change the selected option | Enter | A |
+| Choose a value (while changing) | Left / Right, then Enter | Left / Right, then A |
+| Cancel a change, or close | Esc | B |
+| Hide the menu | F10 | |
+
+Each change is written at once to larp's `settings.ini` for the title, which
+is kept beside its saves. The menu says for each option when a change takes
+effect: at once, or at the next start. An environment variable that sets the
+same thing wins over the file and the menu.
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
